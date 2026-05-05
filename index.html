@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>语音报时AI助手</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <button id="theme-toggle" class="theme-toggle" aria-label="切换主题" title="切换深色模式">
+            <span class="theme-icon">🌙</span>
+        </button>
+
+        <header>
+            <h1>AI语音报时小助手</h1>
+            <p class="subtitle">报时好帮手,时间不用看</p>
+        </header>
+
+        <main>
+            <div class="time-display">
+                <div id="current-time" class="time">--:--</div>
+                <div id="current-date" class="date">--</div>
+            </div>
+
+            <div class="controls">
+                <div class="setting-block">
+                    <div class="setting-header">
+                        <label for="interval-slider">播报间隔</label>
+                        <div class="interval-value">
+                            <span id="interval-number">3</span>
+                            <span class="unit">分钟</span>
+                        </div>
+                    </div>
+                    <input type="range" id="interval-slider" min="1" max="60" value="3" class="slider slider-interval">
+                    <div class="presets" id="interval-presets">
+                        <button type="button" class="preset-btn" data-value="1">1 分钟</button>
+                        <button type="button" class="preset-btn" data-value="5">5 分钟</button>
+                        <button type="button" class="preset-btn" data-value="15">15 分钟</button>
+                        <button type="button" class="preset-btn" data-value="30">30 分钟</button>
+                    </div>
+                </div>
+
+                <div class="setting-block">
+                    <div class="setting-header">
+                        <label for="volume-slider">音量</label>
+                        <div class="volume-value">
+                            <span class="volume-icon" id="volume-icon">🔉</span>
+                            <span id="volume-number">100</span><span class="unit">%</span>
+                        </div>
+                    </div>
+                    <input type="range" id="volume-slider" min="0" max="100" value="100" class="slider slider-volume">
+                </div>
+
+                <fieldset class="setting-block content-block">
+                    <legend class="block-label">报时内容</legend>
+                    <div class="segment-control" id="content-segment">
+                        <button type="button" class="segment-btn active" data-content="time">仅时间</button>
+                        <button type="button" class="segment-btn" data-content="datetime">时间 + 日期</button>
+                        <button type="button" class="segment-btn" data-content="custom">自定义</button>
+                    </div>
+                    <input type="text" id="custom-message" class="custom-input hidden"
+                           placeholder="例如:该喝水了,现在 {time}" maxlength="80">
+                </fieldset>
+
+                <div class="status" id="status-block">
+                    <div class="status-row">
+                        <div class="waveform" id="waveform" aria-hidden="true">
+                            <span></span><span></span><span></span><span></span><span></span>
+                        </div>
+                        <div id="status-text" class="status-text">已停止</div>
+                    </div>
+                    <div id="countdown" class="countdown hidden">下次播报: --:--</div>
+                </div>
+
+                <div class="buttons">
+                    <button id="start-btn" class="btn btn-primary">
+                        <span class="btn-icon">▶</span>
+                        开始播报
+                    </button>
+                    <button id="stop-btn" class="btn btn-secondary" disabled>
+                        <span class="btn-icon">⏸</span>
+                        停止播报
+                    </button>
+                    <button id="voice-btn" class="btn btn-test">
+                        <span class="btn-icon">🎙</span>
+                        声音选择
+                    </button>
+                </div>
+            </div>
+
+            <!-- <div class="tips">
+                <p>💡 提示:请确保设备音量已开启</p>
+            </div> -->
+        </main>
+
+        <footer>
+            <p>专注 / 自律 / 时间感 / 沉浸</p>
+        </footer>
+    </div>
+
+    <!-- Voice Selection Modal -->
+    <div class="voice-modal hidden" id="voice-modal">
+        <div class="voice-modal-backdrop" id="voice-modal-backdrop"></div>
+        <div class="voice-modal-content">
+            <div class="voice-modal-header">
+                <h2>🎙 声音选择</h2>
+                <button class="modal-close" id="modal-close" aria-label="关闭">✕</button>
+            </div>
+
+            <div class="provider-tabs" id="provider-tabs">
+                <button type="button" class="provider-tab active" data-provider="browser">
+                    🌐 浏览器默认
+                </button>
+                <button type="button" class="provider-tab" data-provider="openai">
+                    🤖 OpenAI
+                </button>
+                <button type="button" class="provider-tab" data-provider="elevenlabs">
+                    🎭 ElevenLabs
+                </button>
+                <button type="button" class="provider-tab" data-provider="xunfei">
+                    🇨🇳 讯飞
+                </button>
+            </div>
+
+            <!-- Browser Panel -->
+            <div class="provider-panel active" data-provider="browser" id="panel-browser">
+                <p class="panel-desc">使用系统/浏览器内置的语音合成引擎。Edge 浏览器可体验到微软晓晓、云希等高质量中文音色。</p>
+                <div class="voice-list" id="browser-voice-list"></div>
+            </div>
+
+            <!-- OpenAI Panel -->
+            <div class="provider-panel" data-provider="openai" id="panel-openai">
+                <p class="panel-desc">OpenAI TTS：6 种预设音色，音质清晰，中文支持良好。需自备 API Key。</p>
+                <div class="api-key-section">
+                    <label for="openai-key">OpenAI API Key</label>
+                    <input type="password" id="openai-key" placeholder="sk-..." autocomplete="off">
+                </div>
+                <div class="voice-list" id="openai-voice-list">
+                    <button type="button" class="voice-card" data-voice="alloy">
+                        <span class="voice-name">Alloy</span>
+                        <span class="voice-tag">中性</span>
+                    </button>
+                    <button type="button" class="voice-card" data-voice="echo">
+                        <span class="voice-name">Echo</span>
+                        <span class="voice-tag">男声</span>
+                    </button>
+                    <button type="button" class="voice-card" data-voice="fable">
+                        <span class="voice-name">Fable</span>
+                        <span class="voice-tag">男声</span>
+                    </button>
+                    <button type="button" class="voice-card" data-voice="onyx">
+                        <span class="voice-name">Onyx</span>
+                        <span class="voice-tag">男声 · 低沉</span>
+                    </button>
+                    <button type="button" class="voice-card" data-voice="nova">
+                        <span class="voice-name">Nova</span>
+                        <span class="voice-tag">女声</span>
+                    </button>
+                    <button type="button" class="voice-card" data-voice="shimmer">
+                        <span class="voice-name">Shimmer</span>
+                        <span class="voice-tag">女声 · 明亮</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- ElevenLabs Panel -->
+            <div class="provider-panel" data-provider="elevenlabs" id="panel-elevenlabs">
+                <p class="panel-desc">ElevenLabs：业界最强声音克隆。可上传音频样本创建「林黛玉」「MJ」等个性化声音。</p>
+                <div class="api-key-section">
+                    <label for="elevenlabs-key">ElevenLabs API Key</label>
+                    <input type="password" id="elevenlabs-key" placeholder="..." autocomplete="off">
+                </div>
+                <div class="voice-list" id="elevenlabs-voice-list">
+                    <button type="button" class="voice-card" data-voice="21m00Tcm4TlvDq8ikWAM">
+                        <span class="voice-name">Rachel</span>
+                        <span class="voice-tag">女声</span>
+                    </button>
+                    <button type="button" class="voice-card" data-voice="pNInz6obpgDQGcFmaJgB">
+                        <span class="voice-name">Adam</span>
+                        <span class="voice-tag">男声</span>
+                    </button>
+                    <button type="button" class="voice-card" data-voice="AZnzlk1XvdvUeBnXmlld">
+                        <span class="voice-name">Domi</span>
+                        <span class="voice-tag">女声 · 强势</span>
+                    </button>
+                    <button type="button" class="voice-card" data-voice="EXAVITQu4vr4xnSDxMaL">
+                        <span class="voice-name">Sarah</span>
+                        <span class="voice-tag">女声 · 温柔</span>
+                    </button>
+                    <button type="button" class="voice-card" data-voice="yoZ06aMxZJJ28mfd3POQ">
+                        <span class="voice-name">Sam</span>
+                        <span class="voice-tag">男声 · 新闻感</span>
+                    </button>
+                    <button type="button" class="voice-card" data-voice="custom">
+                        <span class="voice-name">🎭 自定义声音</span>
+                        <span class="voice-tag">克隆 / 第三方</span>
+                    </button>
+                </div>
+                <div class="custom-voice-section" id="elevenlabs-custom-section">
+                    <label for="elevenlabs-custom-id">自定义 Voice ID</label>
+                    <input type="text" id="elevenlabs-custom-id" placeholder="粘贴 ElevenLabs Voice ID">
+                </div>
+            </div>
+
+            <!-- iFlytek Panel -->
+            <div class="provider-panel" data-provider="xunfei" id="panel-xunfei">
+                <p class="panel-desc">科大讯飞：国产方案，「一句话复刻」即可克隆声音。适合中文场景，价格亲民。</p>
+                <div class="xunfei-info">
+                    <div class="info-row">
+                        <span class="info-label">特点</span>
+                        <span class="info-value">5 次免费训练 + 5 万字符合成/月</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">训练价格</span>
+                        <span class="info-value">3~5 元 / 次</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">合成价格</span>
+                        <span class="info-value">1.5~2 元 / 万字符</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">接入方式</span>
+                        <span class="info-value">需后端代理（WebSocket + 签名）</span>
+                    </div>
+                </div>
+                <p class="panel-note">
+                    由于讯飞 API 需要 WebSocket 连接和动态签名，建议自建一个轻量后端（Node.js/Python）转发请求。
+                </p>
+            </div>
+
+            <div class="modal-actions">
+                <button type="button" class="btn btn-secondary" id="preview-voice">
+                    <span class="btn-icon">🔊</span> 试听
+                </button>
+                <button type="button" class="btn btn-primary" id="save-voice">
+                    <span class="btn-icon">✓</span> 保存选择
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
